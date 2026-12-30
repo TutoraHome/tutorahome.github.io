@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tutorial | Tutora</title>
+  <link rel="icon" type="image/png" sizes="512x512" href="favicon.png?v=2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --ink: #101a32;
+      --muted: #64748b;
+      --accent: #536dfe;
+      --accent-dark: #4052d6;
+      --paper: #f7f8fc;
+      --border: #e5e9f1;
+      --width: 1200px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-family: "Plus Jakarta Sans", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, textarea { font: inherit; }
+    h1, h2, h3, p { margin: 0; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 3px solid #8e9fff; outline-offset: 4px; }
+    .wrap { width: min(var(--width), calc(100% - 64px)); margin-inline: auto; }
+    header { background: white; border-bottom: 1px solid var(--border); }
+    .header-inner {
+      min-height: 84px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 30px;
+    }
+    .logo { font-size: 30px; font-weight: 800; letter-spacing: -1.9px; line-height: 1; }
+    .logo span { color: var(--accent); }
+    nav, .footer-links { display: flex; align-items: center; gap: 27px; flex-wrap: wrap; }
+    nav a, .footer-links a { font-size: 14px; font-weight: 600; color: #475569; }
+    nav a:hover, .footer-links a:hover { color: var(--accent-dark); }
+    .button, button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      background: var(--accent);
+      color: white;
+      border: 0;
+      border-radius: 11px;
+      padding: 14px 21px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      transition: background .2s, transform .2s;
+    }
+    button:hover:not(:disabled), .button:hover { background: var(--accent-dark); color: white; transform: translateY(-2px); }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    main { flex: 1; padding-block: 34px 72px; }
+    .back {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 24px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .back:hover { color: var(--accent-dark); }
+    #loading {
+      padding: 36px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: white;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .intro { margin-bottom: 28px; }
+    .category {
+      display: inline-flex;
+      align-items: center;
+      background: #e9edff;
+      color: var(--accent-dark);
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      border-radius: 8px;
+      padding: 8px 11px;
+    }
+    .category:empty { display: none; }
+    h1 {
+      font-size: clamp(32px, 4.5vw, 52px);
+      letter-spacing: -.05em;
+      line-height: 1.16;
+      font-weight: 800;
+      margin-top: 15px;
+      overflow-wrap: anywhere;
+    }
+    #title + a { font-size: 15px; overflow-wrap: anywhere; }
+    #title + a:hover { text-decoration: underline !important; }
+    .description { color: var(--muted); line-height: 1.75; font-size: 14px; overflow-wrap: anywhere; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .learning-column { min-width: 0; }
+    .preview {
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(ellipse at 86% 28%, #3248b7, #1c2b61 30%, transparent 65%),
+                  linear-gradient(125deg, #101a32 10%, #152449 100%);
+      border-radius: 20px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      color: white;
+    }
+    .preview::before, .preview::after {
+      content: "";
+      position: absolute;
+      width: 54%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: 1px solid #9cadff29;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .preview::after { width: 38%; }
+    #videoPlayer {
+      display: none;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      max-height: 100%;
+      object-fit: contain;
+      background: #0a1021;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+    #videoPlaceholder {
+      position: relative;
+      padding: 20px;
+      text-align: center;
+      max-width: 90%;
+    }
+    .play {
+      width: 78px;
+      height: 78px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #f5f7ff;
+      color: var(--accent);
+      font-size: 31px;
+      padding-left: 5px;
+      box-shadow: 0 12px 30px #080f3766;
+      margin: 0 auto 20px;
+    }
+    #videoMessage { font-size: 15px; color: #e2e8fa; line-height: 1.6; }
+    .card { background: white; border: 1px solid var(--border); border-radius: 18px; padding: 27px; }
+    .access-card { border-top: 4px solid var(--accent); }
+    h2 { font-size: 24px; letter-spacing: -.035em; font-weight: 800; margin-bottom: 15px; }
+    h3 { font-weight: 800; font-size: 16px; }
+    .access-card h2 { font-size: 18px; }
+    .price { font-size: 34px; font-weight: 800; letter-spacing: -.05em; margin: 18px 0 20px; overflow-wrap: anywhere; }
+    #buyButton { width: 100%; }
+    .access-description { margin-top: 18px; }
+    .progress-card { margin-top: 18px; padding: 20px 24px; }
+    .progress-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .progress-heading strong { font-size: 14px; }
+    .progress-track { height: 9px; border-radius: 10px; background: #e5e9f1; overflow: hidden; margin-top: 14px; }
+    #progressBar { width: 0%; height: 100%; border-radius: 10px; background: var(--accent); transition: width .3s; }
+    #progressText { font-size: 13px; color: var(--muted); font-weight: 700; }
+    .about { margin-top: 24px; }
+    #about { white-space: pre-wrap; }
+    .rating-summary { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    #averageRating { font-size: 36px; font-weight: 800; letter-spacing: -.04em; }
+    #averageStars { color: #ad6b0d; font-size: 25px; letter-spacing: 3px; white-space: nowrap; }
+    .divider { border: 0; border-top: 1px solid var(--border); margin: 25px 0; }
+    #reviewForm { background: var(--paper); border: 1px solid var(--border); border-radius: 14px; padding: 21px; }
+    #starRating { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 12px 0 15px; }
+    .rating-star {
+      display: inline-flex;
+      width: auto;
+      font-size: 32px;
+      line-height: 1;
+      background: transparent !important;
+      color: #ad6b0d !important;
+      border: none;
+      border-radius: 8px;
+      padding: 5px;
+    }
+    .rating-star:hover { transform: scale(1.1) !important; }
+    #reviewComment {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: white;
+      color: var(--ink);
+      resize: vertical;
+      font-size: 14px;
+      min-height: 115px;
+      line-height: 1.6;
+    }
+    .review-label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+    .review-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    #deleteReview { background: #fff; color: #b91c1c; border: 1px solid #f1c0c0; }
+    #deleteReview:hover:not(:disabled) { background: #fef2f2; color: #b91c1c; }
+    #reviewMessage:not(:empty) { margin-top: 16px; }
+    #reviewsList { color: var(--muted); line-height: 1.65; font-size: 14px; margin-top: 18px; }
+    #reviewsList > div:first-child { border-top: 0 !important; padding-top: 0 !important; }
+    #reviewsList strong { color: var(--ink); }
+    #reviewsList p { margin: 8px 0; }
+    footer { background: white; border-top: 1px solid var(--border); }
+    .footer-inner { min-height: 108px; display: flex; align-items: center; justify-content: space-between; gap: 22px; flex-wrap: wrap; padding-block: 25px; }
+    .copyright { font-size: 12px; color: var(--muted); }
+    @media (max-width: 850px) {
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      .learning-column { display: contents; }
+      .preview { order: 0; }
+      .progress-card { order: 1; margin-top: 0; }
+      .access-card { order: 2; }
+      .learning-column .about { order: 3; margin-top: 0; }
+    }
+    @media (max-width: 650px) {
+      .wrap { width: calc(100% - 36px); }
+      .header-inner { flex-wrap: wrap; gap: 18px; padding-block: 19px; min-height: auto; }
+      nav { gap: 14px; }
+      nav a { font-size: 13px; }
+      nav .button { padding: 10px 14px; font-size: 12px; }
+      main { padding-block: 24px 48px; }
+      .intro { margin-bottom: 20px; }
+      .card { padding: 21px; }
+      .preview { border-radius: 16px; }
+      .play { width: 56px; height: 56px; font-size: 24px; margin-bottom: 12px; }
+      #videoMessage { font-size: 13px; }
+      .progress-card { padding: 18px; }
+    }
+    @media (max-width: 480px) {
+      .wrap { width: calc(100% - 28px); }
+      nav { width: 100%; justify-content: space-between; }
+      #reviewForm { padding: 15px; }
+      .rating-summary { gap: 10px; }
+      .rating-star { font-size: 27px; }
+      #averageRating { font-size: 30px; }
+      #averageStars { font-size: 21px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap header-inner">
+      <a class="logo" href="index.html" aria-label="Tutora home"><img src="tutora-logo.png" alt="Tutora" style="width:145px; height:auto; display:block;"></a>
+      <nav aria-label="Main navigation">
+        <a href="index.html">Home</a>
+        <a href="explore.html">Explore</a>
+        <a href="my-learning.html">My learning</a>
+        <a href="dashboard.html" class="button">Dashboard <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <a class="back" href="explore.html"><span aria-hidden="true">←</span> Back to tutorials</a>
+    <p id="loading" role="status">Loading tutorial…</p>
+
+    <div id="tutorial" hidden>
+      <div class="intro">
+        <div class="category" id="category"></div>
+        <h1 id="title"></h1>
+        <p id="description" hidden></p>
+      </div>
+
+      <div class="layout">
+        <div class="learning-column">
+          <div class="preview" id="videoContainer">
+            <video id="videoPlayer" controls playsinline preload="metadata"></video>
+            <div id="videoPlaceholder">
+              <div class="play" aria-hidden="true">▶</div>
+              <p id="videoMessage" role="status">Loading video…</p>
+            </div>
+          </div>
+
+          <section class="card progress-card" id="progressBox" hidden>
+            <div class="progress-heading">
+              <strong>Your progress</strong>
+              <p id="progressText">0% completed</p>
+            </div>
+            <div class="progress-track">
+              <div id="progressBar"></div>
+            </div>
+          </section>
+
+          <section class="card about">
+            <h2>About this tutorial</h2>
+            <p class="description" id="about"></p>
+          </section>
+        </div>
+
+        <aside class="card access-card">
+          <h2>Tutorial access</h2>
+          <div class="price" id="price"></div>
+          <button id="buyButton" type="button" disabled>Buy tutorial</button>
+          <p class="description access-description">Learn at your own pace.</p>
+        </aside>
+      </div>
+
+      <section class="card about" id="reviewsSection">
+        <h2>Student reviews</h2>
+        <div class="rating-summary">
+          <strong id="averageRating">0.0</strong>
+          <span id="averageStars" aria-hidden="true">☆☆☆☆☆</span>
+          <span id="reviewCount" class="description">0 reviews</span>
+        </div>
+        <hr class="divider">
+
+        <div id="reviewForm" hidden>
+          <h3>Write a review</h3>
+          <div id="starRating" role="group" aria-label="Choose a rating">
+            <button type="button" class="rating-star" data-rating="1" aria-label="1 star" aria-pressed="false">☆</button>
+            <button type="button" class="rating-star" data-rating="2" aria-label="2 stars" aria-pressed="false">☆</button>
+            <button type="button" class="rating-star" data-rating="3" aria-label="3 stars" aria-pressed="false">☆</button>
+            <button type="button" class="rating-star" data-rating="4" aria-label="4 stars" aria-pressed="false">☆</button>
+            <button type="button" class="rating-star" data-rating="5" aria-label="5 stars" aria-pressed="false">☆</button>
+          </div>
+          <label class="review-label" for="reviewComment">Your experience</label>
+          <textarea id="reviewComment" maxlength="1000" rows="4" placeholder="Share your experience..."></textarea>
+          <div class="review-actions">
+            <button id="submitReview" type="button" disabled>Submit review</button>
+            <button id="deleteReview" type="button" hidden>Delete review</button>
+          </div>
+        </div>
+        <p id="reviewMessage" class="description" role="status"></p>
+        <div id="reviewsList">Loading reviews…</div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <a class="logo" href="index.html" aria-label="Tutora home"><img src="tutora-logo.png" alt="Tutora" style="width:145px; height:auto; display:block;"></a>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="explore.html">Explore</a>
+        <a href="dashboard.html">Dashboard</a>
+      </div>
+      <p class="copyright">© 2026 Tutora.</p>
+    </div>
+  </footer>
+
+<script>
+
+const SUPABASE_URL = "https://ihflfqqoztvesllqfhwr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_XkZWI8z9eU7Zui5HqcdwQw_RKvlWnQb";
+
+const client = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+async function setupLearningProgress(player, userId, tutorialId) {
+
+    const progressBox = document.getElementById("progressBox");
+    const progressBar = document.getElementById("progressBar");
+    const progressText = document.getElementById("progressText");
+
+    const { data: saved, error } = await client
+        .from("learning_progress")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("tutorial_id", tutorialId)
+        .maybeSingle();
+
+    if (error) {
+        console.error("Progress loading failed:", error);
+        return;
+    }
+
+    let completed = saved?.completed || false;
+    let lastSaved = 0;
+    let saving = false;
+    let pending = false;
+
+    progressBox.hidden = false;
+
+    function updateProgress(percent) {
+        progressBar.style.width = percent + "%";
+
+        progressBar.style.background =
+            completed ? "#22c55e" : "#5365ef";
+
+        progressText.textContent = completed
+            ? "✓ Completed"
+            : Math.floor(percent) + "% completed";
+    }
+
+    updateProgress(Number(saved?.progress_percent || 0));
+
+    player.addEventListener("loadedmetadata", () => {
+
+        if (
+            saved &&
+            !completed &&
+            saved.position_seconds < player.duration
+        ) {
+            player.currentTime = saved.position_seconds;
+        }
+
+    }, { once: true });
+
+    async function saveProgress() {
+
+        if (!Number.isFinite(player.duration) ||
+            player.duration <= 0) return;
+
+        if (saving) {
+            pending = true;
+            return;
+        }
+
+        saving = true;
+        lastSaved = Date.now();
+
+        const position = player.currentTime;
+        const duration = player.duration;
+
+        if (player.ended) {
+            completed = true;
+        }
+
+        const percent = completed
+            ? 100
+            : Math.min(99, Math.floor(
+                (position / duration) * 100
+            ));
+
+        updateProgress(percent);
+
+        try {
+
+            const { error } = await client
+                .from("learning_progress")
+                .upsert({
+                    user_id: userId,
+                    tutorial_id: tutorialId,
+                    position_seconds: position,
+                    duration_seconds: duration,
+                    progress_percent: percent,
+                    completed: completed,
+                    updated_at: new Date().toISOString()
+                }, {
+                    onConflict: "user_id,tutorial_id"
+                });
+
+            if (error) {
+                console.error("Progress saving failed:", error);
+            }
+
+        } catch (error) {
+            console.error(error);
+        } finally {
+            saving = false;
+
+            if (pending) {
+                pending = false;
+                saveProgress();
+            }
+        }
+    }
+
+    player.addEventListener("timeupdate", () => {
+
+        if (!Number.isFinite(player.duration) ||
+            player.duration <= 0) return;
+
+        const percent = completed
+            ? 100
+            : Math.min(99, Math.floor(
+                (player.currentTime / player.duration) * 100
+            ));
+
+        updateProgress(percent);
+
+        if (!player.paused &&
+            Date.now() - lastSaved >= 5000) {
+            saveProgress();
+        }
+
+    });
+
+    player.addEventListener("pause", saveProgress);
+    player.addEventListener("ended", saveProgress);
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden && player.currentTime > 0) {
+            saveProgress();
+        }
+    });
+}
+async function loadTutorial() {
+
+    const params = new URLSearchParams(
+        window.location.search
+    );
+
+    const id = params.get("id");
+
+    if (!id) {
+        document.getElementById("loading").textContent =
+            "Tutorial not found.";
+        return;
+    }
+
+    const { data, error } = await client
+        .from("tutorials")
+        .select("*")
+        .eq("id", id)
+        .eq("published", true)
+        .single();
+
+    if (error || !data) {
+        document.getElementById("loading").textContent =
+            "Tutorial not found or unavailable.";
+        return;
+    }
+
+    document.title = data.title + " | Tutora";
+
+    document.getElementById("title").textContent =
+        data.title;
+const { data: creatorProfile, error: creatorError } =
+    await client
+        .from("profiles")
+        .select("username")
+        .eq("id", data.creator_id)
+        .maybeSingle();
+
+if (!creatorError && creatorProfile?.username) {
+
+    const creatorLink = document.createElement("a");
+
+    creatorLink.href =
+        "creator.html?id=" + encodeURIComponent(data.creator_id);
+
+    creatorLink.textContent =
+        "@" + creatorProfile.username;
+
+    creatorLink.style.display = "inline-block";
+    creatorLink.style.color = "#5358ed";
+    creatorLink.style.fontWeight = "600";
+    creatorLink.style.textDecoration = "none";
+    creatorLink.style.margin = "8px 0 16px";
+
+    document.getElementById("title").after(creatorLink);
+
+}
+    document.getElementById("category").textContent =
+        data.category;
+
+    document.getElementById("description").textContent =
+        data.description;
+
+    document.getElementById("about").textContent =
+        data.description;
+
+    document.getElementById("price").textContent =
+        Number(data.price) === 0
+        ? "Free"
+        : "€" + Number(data.price).toFixed(2);
+
+   document.getElementById("buyButton").textContent =
+    Number(data.price) === 0
+    ? "Start learning"
+    : "Buy tutorial";
+
+    document.getElementById("loading").hidden = true;
+    document.getElementById("tutorial").hidden = false;
+const player = document.getElementById("videoPlayer");
+const placeholder = document.getElementById("videoPlaceholder");
+const videoMessage = document.getElementById("videoMessage");
+const buyButton = document.getElementById("buyButton");
+
+const { data: auth } = await client.auth.getUser();
+
+const user = auth?.user;
+const isOwner = user && user.id === data.creator_id;
+const isFree = Number(data.price) === 0;
+let hasPurchased = false;
+
+if (user) {
+    const { data: purchase, error: purchaseError } =
+        await client
+            .from("purchases")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("tutorial_id", data.id)
+            .maybeSingle();
+
+    if (purchaseError) {
+        console.error(purchaseError);
+    } else {
+        hasPurchased = !!purchase;
+    }
+}
+if (!data.video_path) {
+
+    videoMessage.textContent = "No video available yet.";
+
+} else if (!user) {
+
+    videoMessage.textContent = "Log in to watch this tutorial.";
+
+} else if (isOwner || isFree || hasPurchased) {
+
+    const { data: signedData, error: videoError } =
+        await client.storage
+            .from("videos")
+            .createSignedUrl(data.video_path, 3600);
+
+    if (videoError || !signedData) {
+
+        videoMessage.textContent = "Unable to load video.";
+
+    } else {
+
+        if (!isOwner) {
+    await setupLearningProgress(player, user.id, data.id);
+}
+
+player.src = signedData.signedUrl;
+        player.style.display = "block";
+        placeholder.style.display = "none";
+
+        buyButton.textContent = "Watch tutorial";
+        buyButton.disabled = false;
+
+        buyButton.onclick = () => {
+            player.play().catch(console.error);
+        };
+    }
+
+} else {
+
+    videoMessage.textContent = "🔒 Purchase this tutorial to watch.";
+
+    buyButton.textContent = "Buy tutorial";
+
+    buyButton.disabled = false;
+
+    buyButton.onclick = () => {
+        window.location.href =
+            "checkout.html?id=" + encodeURIComponent(data.id);
+    };
+
+}
+
+}
+async function loadReviews() {
+
+    const tutorialId = new URLSearchParams(
+        window.location.search
+    ).get("id");
+
+    const { data: reviews, error } = await client
+        .from("reviews")
+        .select("rating, comment, created_at")
+        .eq("tutorial_id", tutorialId)
+        .order("created_at", { ascending: false });
+
+    const list = document.getElementById("reviewsList");
+
+    if (error) {
+        list.textContent = "Unable to load reviews.";
+        console.error(error);
+        return;
+    }
+
+    const count = reviews.length;
+
+    const average = count
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / count
+        : 0;
+
+    document.getElementById("averageRating")
+        .textContent = average.toFixed(1);
+
+    document.getElementById("averageStars")
+        .textContent =
+            "★".repeat(Math.round(average)) +
+            "☆".repeat(5 - Math.round(average));
+
+    document.getElementById("reviewCount")
+        .textContent = count + (count === 1 ? " review" : " reviews");
+
+    list.replaceChildren();
+
+    if (count === 0) {
+        list.textContent = "No reviews yet.";
+        return;
+    }
+
+    reviews.forEach(review => {
+
+        const item = document.createElement("div");
+
+        item.style.cssText =
+            "border-top:1px solid #e5e7eb;padding:20px 0;";
+
+        const name = document.createElement("strong");
+        name.textContent = "Student";
+
+        const stars = document.createElement("p");
+        stars.style.color = "#f5b301";
+        stars.textContent =
+            "★".repeat(review.rating) +
+            "☆".repeat(5 - review.rating);
+
+        const comment = document.createElement("p");
+        comment.textContent = review.comment;
+        comment.style.overflowWrap = "anywhere";
+
+        const date = document.createElement("small");
+        date.style.color = "#64748b";
+        date.textContent = new Date(
+            review.created_at
+        ).toLocaleDateString();
+
+        item.append(name, stars, comment, date);
+        list.appendChild(item);
+
+    });
+
+}
+async function setupReviewForm() {
+
+    const tutorialId = new URLSearchParams(
+        window.location.search
+    ).get("id");
+
+    const { data: auth } = await client.auth.getUser();
+
+    const user = auth?.user;
+
+    if (!user || !tutorialId) return;
+
+    const { data: tutorial, error: tutorialError } = await client
+        .from("tutorials")
+        .select("id, creator_id, price, published")
+        .eq("id", tutorialId)
+        .single();
+
+    if (tutorialError || !tutorial) return;
+
+    if (!tutorial.published) return;
+
+    if (tutorial.creator_id === user.id) return;
+
+    const { data: libraryEntry, error: libraryError } =
+        await client
+            .from("learning_library")
+            .select("tutorial_id")
+            .eq("user_id", user.id)
+            .eq("tutorial_id", tutorialId)
+            .maybeSingle();
+
+    if (libraryError) {
+        console.error(libraryError);
+
+        document.getElementById("reviewMessage").textContent =
+            "Unable to verify your access.";
+
+        return;
+    }
+
+    if (!libraryEntry) {
+
+        document.getElementById("reviewMessage").textContent =
+            Number(tutorial.price) === 0
+                ? "Start watching this tutorial before leaving a review."
+                : "Purchase this tutorial to leave a review.";
+
+        return;
+    }
+
+    const form = document.getElementById("reviewForm");
+    const comment = document.getElementById("reviewComment");
+    const submit = document.getElementById("submitReview");
+    const message = document.getElementById("reviewMessage");
+    const stars = document.querySelectorAll(".rating-star");
+
+    let selectedRating = 0;
+
+    const { data: existingReview, error: reviewError } =
+        await client
+            .from("reviews")
+            .select("id, rating, comment")
+            .eq("tutorial_id", tutorialId)
+            .eq("user_id", user.id)
+            .maybeSingle();
+
+    if (reviewError) {
+        message.textContent = "Unable to load your review.";
+        return;
+    }
+
+    if (existingReview) {
+
+    form.hidden = false;
+
+    form.querySelector("h3").textContent = "Edit your review";
+
+    selectedRating = Number(existingReview.rating);
+
+    comment.value = existingReview.comment || "";
+
+    stars.forEach(star => {
+
+        const active =
+            Number(star.dataset.rating) <= selectedRating;
+
+        star.textContent = active ? "★" : "☆";
+
+        star.setAttribute("aria-pressed", String(active));
+
+        star.onclick = () => {
+
+            selectedRating = Number(star.dataset.rating);
+
+            stars.forEach(s => {
+
+                const active =
+                    Number(s.dataset.rating) <= selectedRating;
+
+                s.textContent = active ? "★" : "☆";
+
+                s.setAttribute("aria-pressed", String(active));
+
+            });
+
+        };
+
+    });
+
+    const deleteButton =
+        document.getElementById("deleteReview");
+
+    submit.textContent = "Save changes";
+    submit.disabled = false;
+    deleteButton.hidden = false;
+
+    submit.onclick = async () => {
+
+        submit.disabled = true;
+        deleteButton.disabled = true;
+
+        const { data: updated, error } = await client
+            .from("reviews")
+            .update({
+                rating: selectedRating,
+                comment: comment.value.trim()
+            })
+            .eq("id", existingReview.id)
+            .eq("user_id", user.id)
+            .select("id")
+            .single();
+
+        submit.disabled = false;
+        deleteButton.disabled = false;
+
+        if (error || !updated) {
+            message.textContent = "Unable to update review.";
+            message.style.color = "red";
+            return;
+        }
+
+        message.textContent = "Review updated successfully!";
+        message.style.color = "green";
+
+        await loadReviews();
+
+    };
+
+    deleteButton.onclick = async () => {
+
+        if (!confirm("Are you sure you want to delete your review?")) {
+            return;
+        }
+
+        submit.disabled = true;
+        deleteButton.disabled = true;
+
+        const { data: deleted, error } = await client
+            .from("reviews")
+            .delete()
+            .eq("id", existingReview.id)
+            .eq("user_id", user.id)
+            .select("id")
+            .single();
+
+        if (error || !deleted) {
+            message.textContent = "Unable to delete review.";
+            message.style.color = "red";
+            submit.disabled = false;
+            deleteButton.disabled = false;
+            return;
+        }
+
+        window.location.reload();
+
+    };
+
+    return;
+
+}
+
+    form.hidden = false;
+
+    stars.forEach(star => {
+
+        star.onclick = () => {
+
+            selectedRating = Number(star.dataset.rating);
+
+            stars.forEach(s => {
+
+                const active =
+                    Number(s.dataset.rating) <= selectedRating;
+
+                s.textContent = active ? "★" : "☆";
+
+                s.setAttribute("aria-pressed", String(active));
+
+            });
+
+            submit.disabled = false;
+
+        };
+
+    });
+
+    submit.onclick = async () => {
+
+        if (selectedRating < 1 || selectedRating > 5) return;
+
+        submit.disabled = true;
+
+        submit.textContent = "Submitting...";
+
+        const { error } = await client
+            .from("reviews")
+            .insert({
+                tutorial_id: tutorialId,
+                user_id: user.id,
+                rating: selectedRating,
+                comment: comment.value.trim()
+            });
+
+        if (error) {
+
+            message.textContent = error.message;
+            message.style.color = "red";
+
+            submit.disabled = false;
+            submit.textContent = "Submit review";
+
+            return;
+
+        }
+
+        message.textContent = "Review submitted successfully!";
+        message.style.color = "green";
+
+        await loadReviews();
+        await setupReviewForm();
+
+    };
+
+}    
+loadTutorial();
+loadReviews();
+setupReviewForm().catch(console.error);
+</script>
+</body>
+</html>
