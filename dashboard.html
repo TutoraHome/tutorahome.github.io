@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | Tutora</title>
+  <link rel="icon" type="image/png" sizes="512x512" href="favicon.png?v=2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --ink: #101a32;
+      --muted: #64748b;
+      --accent: #536dfe;
+      --accent-dark: #4052d6;
+      --paper: #f7f8fc;
+      --border: #e5e9f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Plus Jakarta Sans", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, p { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; cursor: pointer; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 3px solid #8e9fff; outline-offset: 4px; }
+
+    header { background: white; border-bottom: 1px solid var(--border); }
+    .header-inner {
+      min-height: 84px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 18px 34px;
+      max-width: 1640px;
+      margin-inline: auto;
+    }
+    .logo {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -1.9px;
+      line-height: 1;
+    }
+    .logo span { color: var(--accent); }
+    .account {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .account:hover { color: var(--accent-dark); }
+    .account-icon {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      color: var(--accent-dark);
+      background: #e9edff;
+      border-radius: 50%;
+      font-size: 19px;
+      font-weight: 800;
+    }
+    #userEmail { overflow-wrap: anywhere; min-width: 0; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 252px minmax(0, 1fr);
+      min-height: calc(100vh - 84px);
+      max-width: 1640px;
+      margin-inline: auto;
+    }
+    .sidebar {
+      background: white;
+      border-right: 1px solid var(--border);
+      padding: 30px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .menu-group { display: grid; gap: 5px; }
+    .menu-label {
+      margin: 0 12px 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .sidebar a, .sidebar button {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 13px;
+      min-height: 45px;
+      width: 100%;
+      background: transparent;
+      color: #475569;
+      border: 0;
+      border-radius: 10px;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background .2s, color .2s;
+    }
+    .sidebar a:hover, .sidebar button:hover { color: var(--accent-dark); background: #f1f3ff; }
+    .sidebar a.active { color: var(--accent-dark); background: #e9edff; }
+    .menu-icon {
+      display: grid;
+      place-items: center;
+      min-width: 23px;
+      color: inherit;
+      font-size: 19px;
+      line-height: 1;
+      font-weight: 800;
+    }
+    .menu-account { border-top: 1px solid var(--border); padding-top: 20px; }
+
+    main { min-width: 0; padding: 38px 38px 60px; }
+    .welcome { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; margin-bottom: 28px; }
+    h1 {
+      font-size: clamp(29px, 3.2vw, 40px);
+      font-weight: 800;
+      letter-spacing: -.05em;
+      line-height: 1.2;
+    }
+    .subtitle { color: var(--muted); font-size: 14px; line-height: 1.7; margin-top: 8px; }
+    .primary, .secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      background: var(--accent);
+      color: white;
+      border: 0;
+      border-radius: 11px;
+      padding: 13px 19px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s, transform .2s;
+    }
+    .primary:hover { background: var(--accent-dark); transform: translateY(-2px); }
+    .secondary { background: white; color: var(--accent-dark); border: 1px solid var(--border); }
+    .secondary:hover { background: #e9edff; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 27px;
+    }
+    .stat {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      min-width: 0;
+      padding: 20px;
+    }
+    .stat-label { display: flex; align-items: center; gap: 9px; margin-bottom: 18px; }
+    .stat .icon {
+      width: 39px;
+      height: 39px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      background: var(--tint);
+      color: var(--tone);
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .stat p { color: var(--muted); font-weight: 700; font-size: 11px; line-height: 1.45; }
+    .stat h2 { font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; letter-spacing: -.045em; overflow-wrap: anywhere; }
+    .stat-learning { --tone: #4657d3; --tint: #e9edff; }
+    .stat-tutorials { --tone: #864dc4; --tint: #f1e8ff; }
+    .stat-earnings { --tone: #247b62; --tint: #e2f5ee; }
+    .stat-students { --tone: #b76a31; --tint: #fff0e3; }
+
+    .banner {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      min-height: 236px;
+      background: radial-gradient(ellipse at 87% 45%, #3248b7, #1c2b61 34%, transparent 65%),
+                  linear-gradient(125deg, #101a32 10%, #152449 100%);
+      color: white;
+      padding: 36px;
+      border-radius: 22px;
+      margin-bottom: 37px;
+    }
+    .banner-content { position: relative; z-index: 1; width: 66%; }
+    .banner h2 { font-weight: 800; font-size: clamp(25px, 3vw, 35px); letter-spacing: -.04em; line-height: 1.2; }
+    .banner h2 span { color: #a7b5ff; }
+    .banner p { color: #d3dbef; font-size: 14px; line-height: 1.7; max-width: 420px; margin: 12px 0 23px; }
+    .banner-art { position: absolute; inset: 0 0 0 auto; width: 38%; display: grid; place-items: center; pointer-events: none; }
+    .orbit { position: absolute; border: 1px solid #b5c3ff30; width: 81%; aspect-ratio: 1; border-radius: 50%; }
+    .orbit.small { width: 58%; }
+    .visual-card {
+      position: relative;
+      width: 56%;
+      max-width: 190px;
+      aspect-ratio: 1.35;
+      border: 1px solid #b5c3ff80;
+      border-radius: 20px;
+      background: linear-gradient(140deg, #94a4ff99, #4a63ee55);
+      box-shadow: 0 25px 45px #080f3766, inset 0 1px 0 #ffffff66;
+      display: grid;
+      place-items: center;
+      transform: rotate(-9deg);
+    }
+    .play {
+      width: 55px;
+      height: 55px;
+      display: grid;
+      place-items: center;
+      background: #f5f7ff;
+      border-radius: 50%;
+      color: var(--accent);
+      font-size: 21px;
+      padding-left: 3px;
+      box-shadow: 0 10px 24px #14266c55;
+    }
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .section-heading h2 { font-size: 26px; font-weight: 800; letter-spacing: -.04em; }
+    .text-link, .view-all { color: var(--accent-dark); font-size: 13px; font-weight: 700; }
+    .text-link:hover, .view-all:hover { text-decoration: underline; }
+    .view-all { display: inline-flex; margin-top: 18px; }
+    .empty {
+      background: white;
+      text-align: center;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 42px 24px;
+    }
+    .empty-icon { width: 65px; height: 65px; display: grid; place-items: center; margin: 0 auto 17px; background: #e9edff; color: var(--accent-dark); border-radius: 17px; font-size: 29px; }
+    .empty h3 { font-weight: 800; font-size: 19px; letter-spacing: -.025em; }
+    .empty p { color: var(--muted); font-size: 14px; line-height: 1.7; margin: 10px 0 22px; }
+    .learning-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .learning-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      transition: transform .2s, border .2s, box-shadow .2s;
+    }
+    .learning-card:hover {
+      transform: translateY(-4px);
+      border-color: #b7c1ff;
+      box-shadow: 0 14px 32px #2837710d;
+    }
+    .learning-card img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+      background: #e9edff;
+    }
+    .learning-card:not(:has(img))::before {
+      content: "▷";
+      display: grid;
+      place-items: center;
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(circle at 75% 15%, #ffffff80, transparent 70%), #e9edff;
+      color: var(--accent-dark);
+      font-size: 42px;
+      font-weight: 800;
+    }
+    .learning-card-content { padding: 20px; display: flex; flex-direction: column; flex: 1; }
+    .learning-card h3 { font-size: 17px; font-weight: 800; line-height: 1.5; letter-spacing: -.02em; overflow-wrap: anywhere; margin-bottom: 10px; }
+    .progress-track { height: 9px; background: #e5e9f1; border-radius: 10px; overflow: hidden; margin-top: auto; }
+    .progress-bar { height: 100%; background: var(--accent); border-radius: 10px; transition: width .3s; }
+    .progress-text { font-size: 12px; font-weight: 700; color: var(--muted); margin: 9px 0 17px; }
+    .learning-card .primary { width: 100%; text-align: center; }
+    #notice { color: var(--muted); font-size: 14px; margin-top: 15px; }
+    #loading {
+      max-width: 520px;
+      margin: 80px auto;
+      padding: 35px 20px;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 1180px) {
+      .layout { grid-template-columns: 225px minmax(0, 1fr); }
+      main { padding-inline: 28px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .learning-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 800px) {
+      .header-inner { min-height: 74px; padding: 18px 22px; }
+      .layout { display: block; min-height: calc(100vh - 74px); }
+      .sidebar { border-right: 0; border-bottom: 1px solid var(--border); padding: 14px 18px; gap: 8px; }
+      .menu-group { display: flex; flex-wrap: wrap; gap: 5px; }
+      .menu-label { display: none; }
+      .menu-account { padding-top: 8px; }
+      .sidebar a, .sidebar button { min-height: 38px; width: auto; padding: 9px 12px; gap: 7px; font-size: 12px; }
+      .menu-icon { min-width: 17px; font-size: 16px; }
+      main { padding: 27px 22px 48px; }
+      .banner { min-height: 210px; padding: 27px; }
+    }
+    @media (max-width: 480px) {
+      .header-inner { padding: 15px; gap: 12px; }
+      .logo { font-size: 27px; }
+      .account { font-size: 11px; }
+      .account-icon { width: 30px; height: 30px; font-size: 15px; }
+      .sidebar { padding: 12px 14px; }
+      main { padding: 24px 14px 40px; }
+      .welcome { margin-bottom: 20px; }
+      .stats { gap: 10px; margin-bottom: 20px; }
+      .stat { padding: 15px 11px; }
+      .stat-label { gap: 7px; margin-bottom: 13px; }
+      .stat .icon { width: 32px; height: 32px; font-size: 17px; }
+      .stat h2 { font-size: 23px; }
+      .banner { padding: 24px; min-height: 0; margin-bottom: 28px; }
+      .banner-content { width: 100%; }
+      .banner-art { display: none; }
+      .learning-grid { grid-template-columns: 1fr; gap: 14px; }
+      #loading { margin: 50px 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loading" role="status">Loading your dashboard…</div>
+  <div id="app" hidden>
+    <header>
+      <div class="header-inner">
+        <a class="logo" href="index.html" aria-label="Tutora home"><img src="tutora-logo.png" alt="Tutora" style="width:145px; height:auto; display:block;"></a>
+        <a class="account" href="settings.html" aria-label="Account settings">
+          <span class="account-icon" aria-hidden="true">◎</span>
+          <span id="userEmail">My account</span>
+        </a>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar" aria-label="Dashboard navigation">
+        <div class="menu-group">
+          <p class="menu-label">Learn</p>
+          <a class="active" href="dashboard.html" aria-current="page"><span class="menu-icon" aria-hidden="true">▦</span>Dashboard</a>
+          <a href="explore.html"><span class="menu-icon" aria-hidden="true">⌕</span>Explore</a>
+          <a href="my-learning.html"><span class="menu-icon" aria-hidden="true">▤</span>My learning</a>
+          <a href="wishlist.html"><span class="menu-icon" aria-hidden="true">♡</span>Wishlist</a>
+        </div>
+
+        <div class="menu-group">
+          <p class="menu-label">Create</p>
+          <a href="my-tutorials.html"><span class="menu-icon" aria-hidden="true">▷</span>My tutorials</a>
+          <a href="earnings.html"><span class="menu-icon" aria-hidden="true">€</span>Earnings</a>
+        </div>
+
+        <div class="menu-group menu-account">
+          <p class="menu-label">Account</p>
+          <a href="settings.html"><span class="menu-icon" aria-hidden="true">⚙</span>Settings</a>
+          <button type="button" onclick="logout()"><span class="menu-icon" aria-hidden="true">↪</span>Log out</button>
+        </div>
+      </aside>
+
+      <main>
+        <div class="welcome">
+          <div>
+            <h1>Welcome back!</h1>
+            <p class="subtitle">What would you like to learn today?</p>
+          </div>
+          <a class="secondary" href="explore.html">Explore tutorials <span aria-hidden="true">→</span></a>
+        </div>
+
+        <div class="stats">
+          <div class="stat stat-learning">
+            <div class="stat-label"><span class="icon" aria-hidden="true">▤</span><p>My learning</p></div>
+            <h2 id="learningCount">0</h2>
+          </div>
+          <div class="stat stat-tutorials">
+            <div class="stat-label"><span class="icon" aria-hidden="true">▷</span><p>My tutorials</p></div>
+            <h2 id="tutorialCount">0</h2>
+          </div>
+          <div class="stat stat-earnings">
+            <div class="stat-label"><span class="icon" aria-hidden="true">€</span><p>Total test earnings</p></div>
+            <h2 id="totalEarnings">€0.00</h2>
+          </div>
+          <div class="stat stat-students">
+            <div class="stat-label"><span class="icon" aria-hidden="true">◎</span><p>Students</p></div>
+            <h2 id="studentCount">0</h2>
+          </div>
+        </div>
+
+        <section class="banner">
+          <div class="banner-content">
+            <h2>Share <span>your skills.</span></h2>
+            <p>Create a tutorial, share what you know and help others learn.</p>
+            <a class="primary" href="create.html"><span aria-hidden="true">＋</span> Create tutorial</a>
+          </div>
+          <div class="banner-art" aria-hidden="true">
+            <span class="orbit"></span>
+            <span class="orbit small"></span>
+            <div class="visual-card"><span class="play">▶</span></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="learningHeading">
+          <div class="section-heading">
+            <h2 id="learningHeading">My learning</h2>
+            <a class="text-link" href="my-learning.html">View all <span aria-hidden="true">→</span></a>
+          </div>
+
+          <div class="empty" id="learningEmpty">
+            <div class="empty-icon" aria-hidden="true">▤</div>
+            <h3>No tutorials yet</h3>
+            <p>Discover your next skill on Tutora.</p>
+            <a class="primary" href="explore.html">Explore tutorials</a>
+          </div>
+          <div id="learningContent" hidden>
+            <div class="learning-grid" id="learningGrid"></div>
+          </div>
+        </section>
+        <p id="notice" role="status"></p>
+      </main>
+    </div>
+  </div>
+
+<script>
+
+const SUPABASE_URL = "https://ihflfqqoztvesllqfhwr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_XkZWI8z9eU7Zui5HqcdwQw_RKvlWnQb";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+async function checkUser() {
+
+  try {
+
+    const { data, error } = await client.auth.getUser();
+
+    if (error || !data.user) {
+      window.location.replace("auth.html");
+      return;
+    }
+
+    const userId = data.user.id;
+    document.getElementById("userEmail").textContent = data.user.email || "My account";
+
+const [learningResult, tutorialsResult, salesResult] =
+  await Promise.all([
+
+    client
+      .from("learning_library")
+      .select("tutorial_id")
+      .eq("user_id", userId),
+    client
+      .from("tutorials")
+      .select("id", { count: "exact", head: true })
+      .eq("creator_id", userId),
+
+    client
+      .from("purchases")
+      .select(`
+        user_id,
+        creator_earnings,
+        tutorials!inner(creator_id)
+      `)
+      .eq("tutorials.creator_id", userId)
+      .eq("payment_status", "test")
+
+  ]);
+
+if (learningResult.error) throw learningResult.error;
+if (tutorialsResult.error) throw tutorialsResult.error;
+if (salesResult.error) throw salesResult.error;
+
+const learning = learningResult.data || [];
+const sales = salesResult.data || [];
+
+const totalEarnings = sales.reduce(
+  (total, sale) =>
+    total + Number(sale.creator_earnings || 0),
+  0
+);
+
+const uniqueStudents = new Set(
+  sales.map(sale => sale.user_id)
+).size;
+
+document.getElementById("learningCount").textContent =
+  new Set(learning.map(item => item.tutorial_id)).size;
+
+document.getElementById("tutorialCount").textContent =
+  tutorialsResult.count ?? 0;
+
+document.getElementById("totalEarnings").textContent =
+  new Intl.NumberFormat("en-IE", {
+    style: "currency",
+    currency: "EUR"
+  }).format(totalEarnings);
+
+document.getElementById("studentCount").textContent =
+  uniqueStudents;
+    const learningIds = [...new Set(
+  learning.map(item => item.tutorial_id)
+)];
+
+if (learningIds.length > 0) {
+
+  const { data: recentTutorials, error: recentError } =
+    await client
+      .from("tutorials")
+      .select("id, title, thumbnail_url")
+      .in("id", learningIds)
+      .eq("published", true)
+      .order("id")
+      .limit(3);
+
+  if (recentError) {
+    document.getElementById("notice").textContent =
+      "Unable to load your learning preview.";
+  } else if (recentTutorials?.length > 0) {
+
+    document.getElementById("learningEmpty").hidden = true;
+    document.getElementById("learningContent").hidden = false;
+
+    const grid = document.getElementById("learningGrid");
+    const { data: progressData, error: progressError } =
+      await client
+        .from("learning_progress")
+        .select("tutorial_id, progress_percent, completed")
+        .eq("user_id", userId)
+        .in("tutorial_id", learningIds);
+
+    if (progressError) {
+      console.error(progressError);
+
+      document.getElementById("notice").textContent =
+        "Unable to load your learning progress.";
+    }
+
+    const progressMap = new Map(
+      (progressData || []).map(item => [
+        item.tutorial_id,
+        item
+      ])
+    );
+    recentTutorials.forEach(tutorial => {
+
+      const card = document.createElement("div");
+      card.className = "learning-card";
+
+      if (tutorial.thumbnail_url) {
+        const image = document.createElement("img");
+        image.src = tutorial.thumbnail_url;
+        image.alt = tutorial.title;
+        card.appendChild(image);
+      }
+
+      const content = document.createElement("div");
+      content.className = "learning-card-content";
+
+      const title = document.createElement("h3");
+      title.textContent = tutorial.title;
+
+      const progress = progressMap.get(tutorial.id);
+      const completed = progress?.completed === true;
+
+      const percent = completed ? 100 : Math.max(
+        0, Math.min(99, Number(progress?.progress_percent) || 0)
+      );
+
+      const progressTrack = document.createElement("div");
+      progressTrack.className = "progress-track";
+
+      const progressBar = document.createElement("div");
+      progressBar.className = "progress-bar";
+      progressBar.style.width = percent + "%";
+
+      if (completed) {
+        progressBar.style.background = "#22c55e";
+      }
+
+      progressTrack.appendChild(progressBar);
+
+      const progressText = document.createElement("p");
+      progressText.className = "progress-text";
+
+      progressText.textContent = completed
+        ? "✓ Completed"
+        : Math.floor(percent) + "% completed";
+
+      if (completed) {
+        progressText.style.color = "#15803d";
+      }
+
+      const link = document.createElement("a");
+      link.className = "primary";
+
+      link.textContent = completed
+        ? "Watch again"
+        : percent > 0
+          ? "Continue learning"
+          : "Start learning";
+
+      link.href = "tutorial.html?id=" +
+        encodeURIComponent(tutorial.id);
+
+      content.append(
+        title,
+        progressTrack,
+        progressText,
+        link
+      );
+      card.appendChild(content);
+      grid.appendChild(card);
+
+    });
+
+  }
+
+}
+
+document.getElementById("loading").hidden = true;
+    document.getElementById("app").hidden = false;
+
+  } catch (error) {
+
+    document.getElementById("loading").textContent =
+      "Unable to load your dashboard. Please refresh.";
+
+  }
+
+}
+
+async function logout() {
+
+  const { error } = await client.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  window.location.replace("auth.html");
+
+}
+
+function comingSoon() {
+  alert("This feature is coming soon!");
+}
+
+client.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT") {
+    window.location.replace("auth.html");
+  }
+});
+
+checkUser();
+
+</script>
+</body>
+</html>
