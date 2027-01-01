@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
+  <script src="ffmpeg.js"></script>
   <style>
     :root {
       --ink: #101a32;
@@ -385,7 +386,7 @@
             <div class="file-box">
               <span class="media-symbol" aria-hidden="true">▷</span>
               <input id="video" type="file" accept="video/mp4" aria-describedby="videoHint">
-              <p class="hint" id="videoHint">MP4 · Maximum 50 MB</p>
+              <p class="hint" id="videoHint" aria-live="polite">MP4 · Up to 300 MB input · Videos over 50 MB are optimized before upload.</p>
             </div>
           </div>
         </section>
@@ -470,71 +471,223 @@ thumbnailInput.addEventListener("change", () => {
   }
 });
 const videoHint = document.getElementById("videoHint");
+const MAX_VIDEO_BYTES = 50_000_000;
+const MAX_INPUT_BYTES = 300_000_000;
+const TARGET_BYTES = 44_000_000;
+const DEFAULT_VIDEO_HINT =
+  "MP4 · Up to 300 MB input · Videos over 50 MB are optimized before upload.";
 
-videoInput.addEventListener("change", () => {
+function formatMB(bytes) {
+  return (bytes / 1_000_000).toFixed(1) + " MB";
+}
+
+function readVideoInfo(file) {
+  return new Promise((resolve, reject) => {
+    const element = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    let timer;
+
+    function finish(error, info) {
+      clearTimeout(timer);
+      element.onloadedmetadata = null;
+      element.onerror = null;
+      element.removeAttribute("src");
+      element.load();
+      URL.revokeObjectURL(url);
+      if (error) reject(error);
+      else resolve(info);
+    }
+
+    element.preload = "metadata";
+    element.onloadedmetadata = () => {
+      const info = {
+        duration: element.duration,
+        width: element.videoWidth,
+        height: element.videoHeight
+      };
+      if (!Number.isFinite(info.duration) || info.duration <= 0 ||
+          !info.width || !info.height) {
+        finish(new Error("Unable to read valid video information."));
+        return;
+      }
+      finish(null, info);
+    };
+    element.onerror = () => finish(new Error(
+      "Unable to read this video. Try an H.264 MP4 file."
+    ));
+    timer = setTimeout(() => finish(new Error(
+      "Reading the video took too long. Try another MP4 file."
+    )), 20000);
+    element.src = url;
+  });
+}
+
+function updateVideoHint() {
   const file = videoInput.files[0];
-
   videoHint.style.color = "";
-
   if (!file) {
-    videoHint.textContent = "MP4 · Maximum 50 MB";
+    videoHint.textContent = DEFAULT_VIDEO_HINT;
     return;
   }
-
-  const size = file.size / (1024 * 1024);
-
-  if (size > 50) {
+  if (file.size > MAX_INPUT_BYTES) {
     videoHint.style.color = "#dc2626";
     videoHint.textContent =
-      `${size.toFixed(1)} MB · File exceeds the 50 MB limit.`;
+      `${formatMB(file.size)} · Maximum input size is 300 MB. Split the video into shorter lessons.`;
     return;
   }
+  const optimization = file.size > MAX_VIDEO_BYTES
+    ? " · Will be optimized before upload"
+    : " · Ready to upload";
+  videoHint.textContent = formatMB(file.size) + optimization;
+  readVideoInfo(file).then(info => {
+    if (videoInput.files[0] !== file || videoInput.disabled) return;
+    videoHint.textContent =
+      `${formatMB(file.size)} · ${info.width} × ${info.height} · ` +
+      `${Math.round(info.duration)} seconds` + optimization;
+  }).catch(() => {
+    if (videoInput.files[0] !== file || videoInput.disabled) return;
+    videoHint.textContent =
+      formatMB(file.size) + " · Unable to read video information." + optimization;
+  });
+}
 
-  videoHint.textContent = `${size.toFixed(1)} MB · Checking video...`;
-
-  const metadataVideo = document.createElement("video");
-  const url = URL.createObjectURL(file);
-
-  metadataVideo.preload = "metadata";
-
-  metadataVideo.onloadedmetadata = () => {
-    if (videoInput.files[0] === file) {
-      videoHint.textContent =
-        `${size.toFixed(1)} MB · ` +
-        `${metadataVideo.videoWidth} × ${metadataVideo.videoHeight} · ` +
-        `${Math.round(metadataVideo.duration)} seconds`;
-
-      if (metadataVideo.videoWidth > 1920 ||
-          metadataVideo.videoHeight > 1080) {
-        videoHint.textContent += " · 1080p recommended";
-      }
-    }
-
-    URL.revokeObjectURL(url);
-  };
-
-  metadataVideo.onerror = () => {
-    if (videoInput.files[0] === file) {
-      videoHint.textContent =
-        `${size.toFixed(1)} MB · Unable to read video information.`;
-    }
-
-    URL.revokeObjectURL(url);
-  };
-
-  metadataVideo.src = url;
-});
-
+videoInput.addEventListener("change", updateVideoHint);
 form.addEventListener("reset", () => {
   videoHint.style.color = "";
-  videoHint.textContent = "MP4 · Maximum 50 MB";
+  videoHint.textContent = DEFAULT_VIDEO_HINT;
 });
+
+async function fetchCoreBlob(url, type) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Unable to download the video optimizer.");
+  return URL.createObjectURL(new Blob([await response.blob()], { type }));
+}
+
+async function compressVideo(file) {
+  if (file.size <= MAX_VIDEO_BYTES) return file;
+  if (file.size > MAX_INPUT_BYTES) {
+    throw new Error("Maximum input size is 300 MB. Split the video into shorter lessons.");
+  }
+  if (!window.FFmpegWASM?.FFmpeg) {
+    throw new Error("Video optimizer could not load. Please refresh and try again.");
+  }
+
+  status.textContent = "Reading video information...";
+  progress.removeAttribute("value");
+  const info = await readVideoInfo(file);
+
+  // Estimate the bitrate with room for audio and container overhead.
+  let bitrate = Math.min(4500, Math.floor(
+    (TARGET_BYTES * 8 / info.duration / 1000) - 128
+  ));
+  if (bitrate < 500) {
+    throw new Error("This video is too long to fit within 50 MB at a reasonable quality. Split it into shorter lessons.");
+  }
+
+  const ffmpeg = new window.FFmpegWASM.FFmpeg();
+  const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
+  const coreUrls = [];
+
+  try {
+    status.textContent = "Loading video optimizer (first use may take a moment)...";
+    const coreURL = await fetchCoreBlob(coreBase + "/ffmpeg-core.js", "text/javascript");
+    coreUrls.push(coreURL);
+    const wasmURL = await fetchCoreBlob(coreBase + "/ffmpeg-core.wasm", "application/wasm");
+    coreUrls.push(wasmURL);
+
+    // Single-thread core works without cross-origin isolation.
+    await ffmpeg.load({ coreURL, wasmURL });
+
+    status.textContent = "Preparing video on your device...";
+    // Prefer a read-only mount to avoid copying the entire input.
+    let inputPath = "/input/input.mp4";
+    try {
+      await ffmpeg.createDir("/input");
+      const mounted = await ffmpeg.mount("WORKERFS", {
+        files: [new File([file], "input.mp4", { type: "video/mp4" })]
+      }, "/input");
+      if (!mounted) throw new Error("Read-only file mount unavailable.");
+    } catch (error) {
+      // Compatibility fallback for cores without WORKERFS.
+      inputPath = "input.mp4";
+      await ffmpeg.writeFile(inputPath, new Uint8Array(await file.arrayBuffer()));
+    }
+
+    let attempt = 1;
+    ffmpeg.on("progress", ({ progress: ratio }) => {
+      if (!Number.isFinite(ratio)) return;
+      const percent = Math.max(0, Math.min(99, Math.floor(ratio * 100)));
+      progress.value = percent;
+      status.textContent =
+        `Optimizing video (attempt ${attempt}/2)... about ${percent}% · Keep this page open.`;
+    });
+
+    for (attempt = 1; attempt <= 2; attempt++) {
+      const shortEdge = bitrate >= 1800 ? 1080 : bitrate >= 900 ? 720 : 480;
+      const longEdge = Math.floor(shortEdge * 16 / 9 / 2) * 2;
+      const maxWidth = info.height > info.width ? shortEdge : longEdge;
+      const maxHeight = info.height > info.width ? longEdge : shortEdge;
+      const filter =
+        `fps=30,scale=w='min(iw,${maxWidth})':h='min(ih,${maxHeight})':` +
+        "force_original_aspect_ratio=decrease:force_divisible_by=2";
+
+      progress.value = 0;
+      status.textContent = `Optimizing video (attempt ${attempt}/2)... Keep this page open.`;
+      const exitCode = await ffmpeg.exec([
+        "-i", inputPath,
+        "-map", "0:v:0", "-map", "0:a:0?",
+        "-vf", filter,
+        "-c:v", "libx264", "-preset", "veryfast",
+        "-pix_fmt", "yuv420p",
+        "-b:v", bitrate + "k",
+        "-maxrate", Math.ceil(bitrate * 1.25) + "k",
+        "-bufsize", (bitrate * 2) + "k",
+        "-c:a", "aac", "-b:a", "96k",
+        "-movflags", "+faststart",
+        "-y", "output.mp4"
+      ], 15 * 60 * 1000);
+
+      if (exitCode !== 0) {
+        throw new Error("Video optimization failed or timed out. Try a shorter H.264 MP4 video.");
+      }
+      const bytes = await ffmpeg.readFile("output.mp4");
+      const result = new File([bytes], "optimized.mp4", { type: "video/mp4" });
+      await ffmpeg.deleteFile("output.mp4");
+
+      if (result.size > 0 && result.size <= MAX_VIDEO_BYTES) {
+        const outputInfo = await readVideoInfo(result);
+        if (Math.abs(outputInfo.duration - info.duration) > Math.max(1, info.duration * 0.02)) {
+          throw new Error("The optimized video has an unexpected duration. The original was not uploaded.");
+        }
+        progress.value = 100;
+        status.textContent =
+          `Optimized: ${formatMB(file.size)} → ${formatMB(result.size)}`;
+        return result;
+      }
+
+      if (!result.size) throw new Error("Video optimization produced an empty file.");
+      bitrate = Math.floor(bitrate * TARGET_BYTES / result.size * 0.9);
+      if (bitrate < 500) break;
+    }
+
+    throw new Error("The optimized video still exceeds 50 MB. Try a shorter lesson.");
+  } finally {
+    ffmpeg.terminate();
+    for (const url of coreUrls) URL.revokeObjectURL(url);
+  }
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   button.disabled = true;
-  button.textContent = "Uploading...";
+  button.textContent = "Preparing...";
   message.textContent = "";
+  message.style.color = "";
+  status.textContent = "";
+  const lockedFields = Array.from(form.querySelectorAll("input, textarea, select"))
+    .filter(field => !field.disabled);
+  lockedFields.forEach(field => { field.disabled = true; });
   progress.hidden = false;
   progress.value = 0;
 
@@ -551,7 +704,8 @@ form.addEventListener("submit", async (event) => {
 
     const userId = data.user.id;
     const thumbnail = thumbnailInput.files[0];
-    const video = videoInput.files[0];
+    let video = videoInput.files[0];
+    const originalVideoBytes = video?.size || 0;
 
     let thumbnailUrl = null;
     let videoPath = null;
@@ -560,17 +714,23 @@ form.addEventListener("submit", async (event) => {
       throw new Error("Thumbnail must be smaller than 5 MB.");
     }
 
-    if (video && video.size > 50 * 1024 * 1024) {
-      throw new Error("Video must be smaller than 50 MB.");
-    }
-
     if (thumbnail && !["image/jpeg", "image/png", "image/webp"].includes(thumbnail.type)) {
       throw new Error("Choose a JPEG, PNG or WEBP image.");
     }
 
-    if (video && video.type !== "video/mp4") {
-      throw new Error("Choose an MP4 video.");
+    if (video && (video.type !== "video/mp4" || video.size === 0)) {
+      throw new Error("Choose a valid MP4 video.");
     }
+
+    // Only the optimized result can be uploaded, never an oversized original.
+    if (video && video.size > MAX_VIDEO_BYTES) {
+      button.textContent = "Optimizing...";
+      video = await compressVideo(video);
+    }
+    if (video && video.size > MAX_VIDEO_BYTES) {
+      throw new Error("Video must be no larger than 50 MB after optimization.");
+    }
+    button.textContent = "Uploading...";
 
     if (thumbnail) {
       status.textContent = "Uploading thumbnail...";
@@ -675,7 +835,9 @@ form.addEventListener("submit", async (event) => {
     uploadedFiles.length = 0;
 
     progress.value = 100;
-    status.textContent = "Upload complete!";
+    status.textContent = originalVideoBytes > MAX_VIDEO_BYTES && video
+      ? `Upload complete! Video optimized from ${formatMB(originalVideoBytes)} to ${formatMB(video.size)}.`
+      : "Upload complete!";
 
     message.style.color = "green";
     message.textContent = "Tutorial saved successfully!";
@@ -708,6 +870,7 @@ form.addEventListener("submit", async (event) => {
     progress.hidden = true;
 
   } finally {
+    lockedFields.forEach(field => { field.disabled = false; });
     button.disabled = false;
     button.textContent = "Save tutorial";
   }
