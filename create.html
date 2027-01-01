@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
   <style>
     :root {
       --ink: #101a32;
@@ -468,7 +469,66 @@ thumbnailInput.addEventListener("change", () => {
     previewUrl = null;
   }
 });
+const videoHint = document.getElementById("videoHint");
 
+videoInput.addEventListener("change", () => {
+  const file = videoInput.files[0];
+
+  videoHint.style.color = "";
+
+  if (!file) {
+    videoHint.textContent = "MP4 · Maximum 50 MB";
+    return;
+  }
+
+  const size = file.size / (1024 * 1024);
+
+  if (size > 50) {
+    videoHint.style.color = "#dc2626";
+    videoHint.textContent =
+      `${size.toFixed(1)} MB · File exceeds the 50 MB limit.`;
+    return;
+  }
+
+  videoHint.textContent = `${size.toFixed(1)} MB · Checking video...`;
+
+  const metadataVideo = document.createElement("video");
+  const url = URL.createObjectURL(file);
+
+  metadataVideo.preload = "metadata";
+
+  metadataVideo.onloadedmetadata = () => {
+    if (videoInput.files[0] === file) {
+      videoHint.textContent =
+        `${size.toFixed(1)} MB · ` +
+        `${metadataVideo.videoWidth} × ${metadataVideo.videoHeight} · ` +
+        `${Math.round(metadataVideo.duration)} seconds`;
+
+      if (metadataVideo.videoWidth > 1920 ||
+          metadataVideo.videoHeight > 1080) {
+        videoHint.textContent += " · 1080p recommended";
+      }
+    }
+
+    URL.revokeObjectURL(url);
+  };
+
+  metadataVideo.onerror = () => {
+    if (videoInput.files[0] === file) {
+      videoHint.textContent =
+        `${size.toFixed(1)} MB · Unable to read video information.`;
+    }
+
+    URL.revokeObjectURL(url);
+  };
+
+  metadataVideo.src = url;
+});
+
+form.addEventListener("reset", () => {
+  videoHint.style.color = "";
+  videoHint.textContent = "MP4 · Maximum 50 MB";
+});
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -538,18 +598,56 @@ form.addEventListener("submit", async (event) => {
       thumbnailUrl = urlData.publicUrl;
     }
 
-    progress.value = 30;
-
     if (video) {
-      status.textContent = "Uploading video...";
+      status.textContent = "Preparing video upload...";
+      progress.value = 0;
 
       videoPath = `${userId}/${crypto.randomUUID()}.mp4`;
 
-      const { error } = await client.storage
-        .from("videos")
-        .upload(videoPath, video);
+      const { data: { session } } = await client.auth.getSession();
 
-      if (error) throw error;
+      if (!session) {
+        throw new Error("Please sign in again.");
+      }
+
+      await new Promise((resolve, reject) => {
+        const upload = new tus.Upload(video, {
+          endpoint: SUPABASE_URL.replace(
+            ".supabase.co",
+            ".storage.supabase.co"
+          ) + "/storage/v1/upload/resumable",
+
+          retryDelays: [0, 3000, 5000, 10000, 20000],
+
+          headers: {
+            authorization: `Bearer ${session.access_token}`,
+            apikey: SUPABASE_KEY
+          },
+
+          uploadDataDuringCreation: true,
+          storeFingerprintForResuming: false,
+          chunkSize: 6 * 1024 * 1024,
+
+          metadata: {
+            bucketName: "videos",
+            objectName: videoPath,
+            contentType: "video/mp4",
+            cacheControl: "3600"
+          },
+
+          onError: reject,
+
+          onProgress: (uploaded, total) => {
+            const percent = Math.floor(uploaded / total * 100);
+            progress.value = percent;
+            status.textContent = `Uploading video... ${percent}%`;
+          },
+
+          onSuccess: resolve
+        });
+
+        upload.start();
+      });
 
       uploadedFiles.push({
         bucket: "videos",
@@ -557,9 +655,8 @@ form.addEventListener("submit", async (event) => {
       });
     }
 
-    progress.value = 80;
+    progress.removeAttribute("value");
     status.textContent = "Saving tutorial...";
-
     const { error } = await client
       .from("tutorials")
       .insert({
