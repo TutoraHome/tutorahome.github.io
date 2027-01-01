@@ -645,26 +645,39 @@ if (!data.video_path) {
 
 } else if (isOwner || isFree || hasPurchased) {
 
-    const { data: signedData, error: videoError } =
+    videoMessage.textContent = "Loading secure video...";
+
+    const { data: videoBlob, error: videoError } =
         await client.storage
             .from("videos")
-            .createSignedUrl(data.video_path, 3600);
+            .download(data.video_path);
 
-    if (videoError || !signedData) {
+    if (videoError || !videoBlob) {
 
         videoMessage.textContent = "Unable to load video.";
 
     } else {
 
         if (!isOwner) {
-    await setupLearningProgress(player, user.id, data.id);
-}
+            await setupLearningProgress(player, user.id, data.id);
+        }
 
-player.src = signedData.signedUrl;
+        const localVideoUrl = URL.createObjectURL(videoBlob);
+        player.src = localVideoUrl;
 
-const watermark = document.getElementById("videoWatermark");
-watermark.textContent = "Tutora • " + user.id.slice(0, 8).toUpperCase();
-watermark.hidden = false;
+        window.addEventListener("pagehide", (event) => {
+            if (!event.persisted) {
+                URL.revokeObjectURL(localVideoUrl);
+            }
+        });
+
+        const watermark = document.getElementById("videoWatermark");
+
+        watermark.textContent =
+            "Tutora • " + user.id.slice(0, 8).toUpperCase();
+
+        watermark.hidden = false;
+
         player.style.display = "block";
         placeholder.style.display = "none";
 
